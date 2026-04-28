@@ -1,89 +1,80 @@
 'use client';
 
 import { useState } from 'react';
-import { useComplaintStore, ComplaintStatus } from '@/store/complaintStore';
-import { useUiStore, dict } from '@/store/uiStore';
-import { Shield, Filter, ImageIcon, AlertTriangle, Clock, CheckCircle2, RefreshCw, Send, X } from 'lucide-react';
-import BackButton from '@/components/BackButton';
+import { useComplaintStore } from '@/store/complaintStore';
+import { Shield, Filter, AlertTriangle, Clock, CheckCircle2, RefreshCw, ChevronRight, Search } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 export default function AdminComplaints() {
-  const { complaints, updateStatus } = useComplaintStore();
-  const { language } = useUiStore();
-  const t = dict[language];
+  const { complaints } = useComplaintStore();
+  const router = useRouter();
 
   const [filter, setFilter] = useState<'all' | 'sensitive' | 'high_priority'>('all');
-  const [selected, setSelected] = useState<string | null>(null);
-  const [newStatus, setNewStatus] = useState<ComplaintStatus>('in_progress');
-  const [message, setMessage] = useState('');
-  const [proofFile, setProofFile] = useState<File | null>(null);
-  const [showPanel, setShowPanel] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const filtered = complaints.filter(c => {
+    const matchesSearch = c.text.toLowerCase().includes(searchQuery.toLowerCase()) || c.id.toLowerCase().includes(searchQuery.toLowerCase());
+    if (!matchesSearch) return false;
+    
     if (filter === 'sensitive') return c.is_sensitive;
     if (filter === 'high_priority') return c.verification_count > 10;
     return true;
   });
 
-  const selectedComplaint = complaints.find(c => c.id === selected);
-
-  const handleSelect = (id: string) => {
-    setSelected(id);
-    setShowPanel(true);
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selected || !message) return;
-    let proofUrl: string | undefined;
-    if (proofFile) proofUrl = URL.createObjectURL(proofFile);
-    await updateStatus(selected, newStatus, message, proofUrl);
-    setShowPanel(false);
-    setMessage('');
-    setProofFile(null);
-    setSelected(null);
-  };
-
   const getStatusBadge = (status: string) => {
     switch (status) {
-      case 'resolved': return { icon: <CheckCircle2 className="w-3 h-3" />, cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' };
-      case 'in_progress': return { icon: <RefreshCw className="w-3 h-3" />, cls: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300' };
-      default: return { icon: <Clock className="w-3 h-3" />, cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' };
+      case 'resolved': return { icon: <CheckCircle2 className="w-3.5 h-3.5" />, label: 'Resolved', cls: 'bg-emerald-100/80 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30' };
+      case 'in_progress': return { icon: <RefreshCw className="w-3.5 h-3.5" />, label: 'In Progress', cls: 'bg-orange-100/80 text-orange-700 dark:bg-orange-500/20 dark:text-orange-400 border border-orange-200 dark:border-orange-500/30' };
+      default: return { icon: <Clock className="w-3.5 h-3.5" />, label: 'Pending', cls: 'bg-slate-100/80 text-slate-700 dark:bg-slate-500/20 dark:text-slate-400 border border-slate-200 dark:border-slate-500/30' };
     }
   };
 
   return (
-    <div className="px-4 py-6 space-y-5">
-      <BackButton />
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
       {/* Header */}
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center">
-          <Shield className="w-5 h-5 text-white" />
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[var(--surface)]/60 backdrop-blur-xl border border-[var(--border)] p-6 rounded-3xl shadow-sm">
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center shadow-lg shadow-blue-500/20">
+            <Shield className="w-6 h-6 text-white" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-[var(--text-primary)] tracking-tight">Reports Registry</h1>
+            <p className="text-sm font-medium text-[var(--text-muted)]">Manage and track civic grievances</p>
+          </div>
         </div>
-        <div>
-          <h1 className="text-xl font-bold" style={{color:'var(--text-primary)'}}>Admin Dashboard</h1>
-          <p className="text-xs" style={{color:'var(--text-muted)'}}>{filtered.length} complaints</p>
+        
+        <div className="flex items-center gap-3 w-full md:w-auto">
+          <div className="relative flex-1 md:w-64">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+            <input 
+              type="text" 
+              placeholder="Search ID or description..." 
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full bg-[var(--surface-dim)] border border-[var(--border)] rounded-xl py-2 pl-9 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all text-[var(--text-primary)]"
+            />
+          </div>
         </div>
       </div>
 
       {/* Filter Chips */}
-      <div className="flex gap-2 overflow-x-auto hide-scrollbar pb-1">
+      <div className="flex gap-2 overflow-x-auto hide-scrollbar pb-2">
         {[
-          { key: 'all' as const, label: 'All', count: complaints.length },
+          { key: 'all' as const, label: 'All Reports', count: complaints.length },
           { key: 'sensitive' as const, label: '⚠️ Sensitive', count: complaints.filter(c => c.is_sensitive).length },
-          { key: 'high_priority' as const, label: '🔥 Priority', count: complaints.filter(c => c.verification_count > 10).length },
+          { key: 'high_priority' as const, label: '🔥 High Priority', count: complaints.filter(c => c.verification_count > 10).length },
         ].map(f => (
           <button
             key={f.key}
             onClick={() => setFilter(f.key)}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
+            className={`flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold whitespace-nowrap transition-all duration-300 ${
               filter === f.key
-                ? 'bg-blue-600 text-white shadow-md'
-                : 'text-[var(--text-secondary)]'
+                ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/25 scale-105'
+                : 'bg-[var(--surface)]/80 border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-dim)]'
             }`}
-            style={filter !== f.key ? {background:'var(--surface-card)', border:'1px solid var(--border)'} : {}}
           >
             {f.label}
-            <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${
+            <span className={`px-2 py-0.5 rounded-full text-[11px] ${
               filter === f.key ? 'bg-white/20' : 'bg-[var(--surface-dim)]'
             }`}>
               {f.count}
@@ -92,144 +83,83 @@ export default function AdminComplaints() {
         ))}
       </div>
 
-      {/* Complaint List */}
-      <div className="space-y-3">
-        {filtered.map(c => {
-          const badge = getStatusBadge(c.status);
-          const isHigh = c.verification_count > 10;
+      {/* Complaint List Table */}
+      <div className="bg-[var(--surface)]/80 backdrop-blur-xl border border-[var(--border)] rounded-3xl shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-[var(--surface-dim)]/50 border-b border-[var(--border)]">
+                <th className="px-6 py-4 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">ID & Date</th>
+                <th className="px-6 py-4 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Description</th>
+                <th className="px-6 py-4 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Priority</th>
+                <th className="px-6 py-4 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Status</th>
+                <th className="px-6 py-4 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border)]">
+              {filtered.map(c => {
+                const badge = getStatusBadge(c.status);
+                const isHigh = c.verification_count > 10;
 
-          return (
-            <button
-              key={c.id}
-              onClick={() => handleSelect(c.id)}
-              className={`card w-full text-left p-4 transition-all active:scale-[0.98] ${
-                selected === c.id ? 'ring-2 ring-blue-500' : ''
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2 mb-2">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className={`flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${badge.cls}`}>
-                    {badge.icon}
-                    <span className="capitalize">{c.status.replace('_', ' ')}</span>
-                  </span>
-                  {c.is_sensitive && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400">
-                      Sensitive
-                    </span>
-                  )}
-                  {isHigh && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400 flex items-center gap-0.5">
-                      <AlertTriangle className="w-2.5 h-2.5" />Priority
-                    </span>
-                  )}
-                </div>
-                <span className="text-[10px] font-mono shrink-0" style={{color:'var(--text-muted)'}}>
-                  {c.id.slice(0,6)}
-                </span>
-              </div>
-
-              <p className="text-sm line-clamp-2 mb-2" style={{color:'var(--text-primary)'}}>
-                {c.text}
-              </p>
-
-              <div className="flex items-center justify-between">
-                <span className="text-[10px]" style={{color:'var(--text-muted)'}}>
-                  {new Date(c.created_at).toLocaleDateString()}
-                </span>
-                <span className="text-[10px] font-semibold" style={{color:'var(--text-secondary)'}}>
-                  👍 {c.verification_count}
-                </span>
-              </div>
-            </button>
-          );
-        })}
-
-        {filtered.length === 0 && (
-          <div className="card py-12 text-center">
-            <Filter className="w-8 h-8 mx-auto mb-2" style={{color:'var(--text-muted)'}} />
-            <p className="text-sm" style={{color:'var(--text-muted)'}}>No complaints match this filter.</p>
-          </div>
-        )}
-      </div>
-
-      {/* Slide-up Update Panel */}
-      {showPanel && selectedComplaint && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center">
-          {/* Backdrop */}
-          <div className="absolute inset-0 bg-black/40" onClick={() => setShowPanel(false)} />
-
-          {/* Panel */}
-          <div className="relative w-full max-w-[var(--max-width)] rounded-t-3xl p-5 pb-8 space-y-4" style={{background:'var(--surface-card)'}}>
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-lg" style={{color:'var(--text-primary)'}}>{t.update_status}</h3>
-              <button onClick={() => setShowPanel(false)} className="p-1.5 rounded-full" style={{background:'var(--surface-dim)'}}>
-                <X className="w-4 h-4" style={{color:'var(--text-muted)'}} />
-              </button>
-            </div>
-
-            {/* Complaint Preview */}
-            <div className="p-3 rounded-xl" style={{background:'var(--surface-dim)'}}>
-              <p className="text-xs mb-1" style={{color:'var(--text-muted)'}}>Complaint:</p>
-              <p className="text-sm line-clamp-3" style={{color:'var(--text-primary)'}}>{selectedComplaint.text}</p>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Status Select */}
-              <div className="flex gap-2">
-                {(['received', 'in_progress', 'resolved'] as ComplaintStatus[]).map(s => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => setNewStatus(s)}
-                    className={`flex-1 py-2.5 rounded-xl text-xs font-semibold capitalize transition-all ${
-                      newStatus === s
-                        ? s === 'resolved' ? 'bg-emerald-500 text-white' : s === 'in_progress' ? 'bg-yellow-500 text-white' : 'bg-blue-500 text-white'
-                        : ''
-                    }`}
-                    style={newStatus !== s ? {background:'var(--surface-dim)', color:'var(--text-secondary)'} : {}}
+                return (
+                  <tr 
+                    key={c.id} 
+                    onClick={() => router.push(`/admin/complaints/${c.id}`)}
+                    className="hover:bg-[var(--surface-dim)]/50 transition-colors cursor-pointer group"
                   >
-                    {s.replace('_', ' ')}
-                  </button>
-                ))}
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="font-mono text-sm font-semibold text-[var(--text-primary)]">#{c.id.slice(0,8)}</div>
+                      <div className="text-xs text-[var(--text-muted)] mt-0.5">{new Date(c.created_at).toLocaleDateString()}</div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="text-sm text-[var(--text-primary)] line-clamp-2 max-w-md">{c.text}</div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex items-center gap-2">
+                        {isHigh ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-red-100/80 text-red-700 dark:bg-red-500/20 dark:text-red-400 border border-red-200 dark:border-red-500/30">
+                            <AlertTriangle className="w-3 h-3" /> High
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-yellow-100/80 text-yellow-700 dark:bg-yellow-500/20 dark:text-yellow-400 border border-yellow-200 dark:border-yellow-500/30">
+                            Medium
+                          </span>
+                        )}
+                        {c.is_sensitive && (
+                          <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-purple-100/80 text-purple-700 dark:bg-purple-500/20 dark:text-purple-400 border border-purple-200 dark:border-purple-500/30">
+                            ⚠️ Sensitive
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg ${badge.cls}`}>
+                        {badge.icon}
+                        {badge.label}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-right">
+                      <div className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[var(--surface-dim)] group-hover:bg-blue-100 dark:group-hover:bg-blue-900/40 group-hover:text-blue-600 transition-colors">
+                        <ChevronRight className="w-4 h-4" />
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+
+          {filtered.length === 0 && (
+            <div className="py-20 text-center flex flex-col items-center">
+              <div className="w-16 h-16 rounded-full bg-[var(--surface-dim)] flex items-center justify-center mb-4">
+                <Filter className="w-8 h-8 text-[var(--text-muted)]" />
               </div>
-
-              {/* Message */}
-              <textarea
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                placeholder="Type update message..."
-                className="w-full p-3 rounded-xl text-sm resize-none border h-20"
-                style={{background:'var(--surface-dim)', borderColor:'var(--border)', color:'var(--text-primary)'}}
-                required
-              />
-
-              {/* File Upload */}
-              <label className="card flex items-center gap-3 p-3 cursor-pointer active:scale-[0.98] transition">
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{background:'var(--surface-dim)'}}>
-                  <ImageIcon className="w-5 h-5 text-blue-500" />
-                </div>
-                <div className="flex-1">
-                  <p className="text-sm font-medium" style={{color:'var(--text-primary)'}}>
-                    {proofFile ? proofFile.name : t.upload_proof}
-                  </p>
-                  <p className="text-[10px]" style={{color:'var(--text-muted)'}}>Image or video</p>
-                </div>
-                <input type="file" className="hidden" accept="image/*,video/*" onChange={(e) => setProofFile(e.target.files?.[0] || null)} />
-              </label>
-
-              {/* Submit */}
-              <button
-                type="submit"
-                disabled={!message.trim()}
-                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-blue-600 to-emerald-500 text-white font-bold text-sm disabled:opacity-40 flex items-center justify-center gap-2 transition active:scale-[0.98]"
-              >
-                <Send className="w-4 h-4" />
-                {t.send_update}
-              </button>
-            </form>
-          </div>
+              <p className="text-lg font-bold text-[var(--text-primary)]">No reports found</p>
+              <p className="text-sm text-[var(--text-muted)] max-w-sm mt-1">Try adjusting your search query or filters to find what you're looking for.</p>
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }

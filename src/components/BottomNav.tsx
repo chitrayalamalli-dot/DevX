@@ -30,7 +30,7 @@ export default function BottomNav() {
 
   useEffect(() => { setMounted(true); }, []);
 
-  if (!mounted || !isAuthenticated) return null;
+  if (!mounted || !isAuthenticated || pathname.startsWith('/admin')) return null;
 
   const navItems = user?.role === 'admin' ? adminNavItems : userNavItems;
 

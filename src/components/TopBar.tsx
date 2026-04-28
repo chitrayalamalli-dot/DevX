@@ -5,13 +5,14 @@ import { useAuthStore } from '@/store/authStore';
 import { Shield, Sun, Moon, Languages, LogOut, User, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 
 export default function TopBar() {
   const { language, setLanguage, theme, toggleTheme } = useUiStore();
   const { user, isAuthenticated, logout } = useAuthStore();
   const t = dict[language];
   const router = useRouter();
+  const pathname = usePathname();
   const [showMenu, setShowMenu] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -30,6 +31,8 @@ export default function TopBar() {
     setShowMenu(false);
     router.push('/login');
   };
+
+  if (pathname.startsWith('/admin')) return null;
 
   return (
     <header className="sticky top-0 z-50 bg-[var(--surface)]/80 backdrop-blur-xl border-b border-[var(--border)]">
