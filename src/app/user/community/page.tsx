@@ -2,140 +2,118 @@
 
 import { useComplaintStore } from '@/store/complaintStore';
 import { useUiStore, dict } from '@/store/uiStore';
-import { ThumbsUp, ThumbsDown, AlertTriangle, TrendingUp, MapPin } from 'lucide-react';
+import { ThumbsUp, AlertTriangle, MapPin, CheckCircle2, ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
-import BackButton from '@/components/BackButton';
-
 import { useAuthStore } from '@/store/authStore';
+import { useRouter } from 'next/navigation';
 
 export default function CommunityPage() {
+  const router = useRouter();
   const { user } = useAuthStore();
   const { complaints, voteComplaint } = useComplaintStore();
   const { language } = useUiStore();
   const t = dict[language];
-  const [view, setView] = useState<'list' | 'map'>('list');
 
   const publicComplaints = complaints.filter(c => !c.is_sensitive);
 
-  const handleVote = (id: string, type: 'up' | 'down') => {
+  const handleVerify = (id: string) => {
     if (!user) return;
-    voteComplaint(id, user.id, type);
-  };
-
-  const getTrustScore = (count: number) => {
-    if (count > 15) return { label: 'Very High', color: 'text-emerald-600', bg: 'bg-emerald-100 dark:bg-emerald-900/30' };
-    if (count > 10) return { label: 'High', color: 'text-blue-600', bg: 'bg-blue-100 dark:bg-blue-900/30' };
-    if (count > 0) return { label: 'Medium', color: 'text-yellow-600', bg: 'bg-yellow-100 dark:bg-yellow-900/30' };
-    return { label: 'Low', color: 'text-gray-500', bg: 'bg-gray-100 dark:bg-gray-800' };
+    // Upvote translates to "verification" in this UI
+    voteComplaint(id, user.id, 'up');
   };
 
   return (
-    <div className="px-4 py-6 space-y-5">
-      <BackButton />
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold" style={{color:'var(--text-primary)'}}>{t.community}</h1>
-        <div className="flex gap-1 p-0.5 rounded-xl" style={{background:'var(--surface-dim)'}}>
-          <button onClick={() => setView('list')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${view === 'list' ? 'bg-white dark:bg-gray-700 shadow-sm' : ''}`} style={{color:'var(--text-secondary)'}}>List</button>
-          <button onClick={() => setView('map')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${view === 'map' ? 'bg-white dark:bg-gray-700 shadow-sm' : ''}`} style={{color:'var(--text-secondary)'}}>Map</button>
-        </div>
+    <div className="px-4 py-8 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-24 max-w-md mx-auto">
+      
+      <div className="flex items-center gap-3 mb-6">
+        <button onClick={() => router.push('/user/home')} className="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-full text-[var(--text-primary)]">
+          <ArrowLeft className="w-5 h-5" />
+        </button>
+        <h1 className="text-2xl font-extrabold text-[var(--text-primary)]">Community Hub</h1>
       </div>
 
-      {view === 'map' ? (
-        /* Mock Map View */
-        <div className="card h-64 flex items-center justify-center" style={{background: 'linear-gradient(135deg, #dbeafe, #d1fae5)'}}>
-          <div className="text-center">
-            <MapPin className="w-10 h-10 text-blue-500 mx-auto mb-2" />
-            <p className="text-sm font-medium" style={{color:'var(--text-secondary)'}}>Map view coming soon</p>
-            <p className="text-xs" style={{color:'var(--text-muted)'}}>Showing {publicComplaints.length} issues nearby</p>
-          </div>
-        </div>
-      ) : null}
+      <div className="bg-blue-600 rounded-3xl p-6 text-white shadow-xl shadow-blue-500/20 relative overflow-hidden">
+        <div className="absolute -right-8 -top-8 w-32 h-32 bg-white/10 rounded-full blur-2xl"></div>
+        <h2 className="text-xl font-extrabold mb-2 relative z-10">Verify Issues</h2>
+        <p className="text-blue-100 font-medium text-sm relative z-10 max-w-[250px]">Help authorities prioritize by confirming issues you have also seen.</p>
+      </div>
 
-      <div className="space-y-4">
+      <div className="space-y-6">
         {publicComplaints.map(complaint => {
-          const trust = getTrustScore(complaint.verification_count);
           const isHigh = complaint.verification_count > 10;
-          const hasUpvoted = user ? complaint.upvotes.includes(user.id) : false;
-          const hasDownvoted = user ? complaint.downvotes.includes(user.id) : false;
+          const hasVerified = user ? complaint.upvotes.includes(user.id) : false;
 
           return (
-            <div key={complaint.id} className="card overflow-hidden">
-              {/* Priority Banner */}
+            <div key={complaint.id} className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl overflow-hidden shadow-sm">
+              
+              {/* Header */}
               {isHigh && (
-                <div className="bg-gradient-to-r from-red-500 to-orange-500 px-4 py-1.5 flex items-center gap-2">
-                  <AlertTriangle className="w-3.5 h-3.5 text-white" />
-                  <span className="text-[11px] font-bold text-white">{t.high_priority}</span>
+                <div className="bg-red-500 px-5 py-2 flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-white" />
+                  <span className="text-xs font-bold text-white uppercase tracking-widest">High Priority Area</span>
                 </div>
               )}
 
-              <div className="p-4 space-y-3">
-                <div className="flex items-start justify-between gap-3">
-                  <p className="text-[15px] leading-relaxed flex-1" style={{color:'var(--text-primary)'}}>
-                    {complaint.text}
-                  </p>
-                </div>
+              <div className="p-6 space-y-4">
+                
+                {/* Content */}
+                <p className="text-lg font-medium text-[var(--text-primary)] leading-relaxed">
+                  {complaint.text}
+                </p>
 
                 {/* Location */}
                 {complaint.location && (
-                  <div className="flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-red-400" />
-                    <span className="text-xs" style={{color:'var(--text-muted)'}}>
-                      {complaint.location.areaName}
-                    </span>
-                    {complaint.location.verified && (
-                      <span className="text-[9px] font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20 px-1 py-0.5 rounded">Verified</span>
-                    )}
+                  <div className="flex items-center gap-2 bg-[var(--surface-dim)] p-3 rounded-2xl">
+                    <MapPin className="w-5 h-5 text-red-500" />
+                    <div>
+                      <p className="text-xs text-[var(--text-muted)] font-bold uppercase tracking-wider">Location</p>
+                      <p className="text-sm font-bold text-[var(--text-primary)]">{complaint.location.areaName}</p>
+                    </div>
                   </div>
                 )}
 
-                {/* Trust Score */}
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <TrendingUp className={`w-4 h-4 ${trust.color}`} />
-                    <span className="text-xs font-semibold" style={{color:'var(--text-secondary)'}}>
-                      {t.trust_score}: <span className={trust.color}>{trust.label}</span>
-                    </span>
+                {/* Verification Count Banner */}
+                <div className="flex items-center justify-between mt-2 px-2">
+                  <span className="text-sm font-bold text-[var(--text-muted)]">Verified by <span className="text-blue-600 dark:text-blue-400 text-lg">{complaint.verification_count}</span> people</span>
+                  <div className="flex -space-x-2">
+                    {[...Array(Math.min(3, complaint.verification_count || 1))].map((_, i) => (
+                      <div key={i} className="w-8 h-8 rounded-full bg-blue-100 border-2 border-[var(--surface)] flex items-center justify-center text-xs">👤</div>
+                    ))}
                   </div>
-                  <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${trust.bg} ${trust.color}`}>
-                    {complaint.verification_count}
-                  </span>
                 </div>
 
-                {/* Action Buttons */}
-                <div className="flex gap-3 mt-4">
-                  <button
-                    onClick={() => handleVote(complaint.id, 'up')}
-                    className={`flex-1 py-2.5 rounded-2xl font-semibold text-sm transition-all active:scale-[0.98] flex items-center justify-center gap-2 ${
-                      hasUpvoted
-                        ? 'bg-emerald-100 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400'
-                        : 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/40'
-                    }`}
-                  >
-                    <ThumbsUp className="w-4 h-4" />
-                    Upvote ({complaint.upvotes.length})
-                  </button>
-
-                  <button
-                    onClick={() => handleVote(complaint.id, 'down')}
-                    className={`flex-1 py-2.5 rounded-2xl font-semibold text-sm transition-all active:scale-[0.98] flex items-center justify-center gap-2 ${
-                      hasDownvoted
-                        ? 'bg-red-100 dark:bg-red-900/20 text-red-600 dark:text-red-400'
-                        : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
-                    }`}
-                  >
-                    <ThumbsDown className="w-4 h-4" />
-                    Downvote ({complaint.downvotes.length})
-                  </button>
-                </div>
+                {/* Action Button */}
+                <button
+                  onClick={() => handleVerify(complaint.id)}
+                  disabled={hasVerified}
+                  className={`w-full py-4 rounded-2xl font-extrabold text-lg transition-all active:scale-[0.98] flex items-center justify-center gap-3 ${
+                    hasVerified
+                      ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
+                      : 'bg-blue-600 text-white shadow-lg shadow-blue-500/30 hover:bg-blue-700'
+                  }`}
+                >
+                  {hasVerified ? (
+                    <>
+                      <CheckCircle2 className="w-6 h-6" /> You confirmed this
+                    </>
+                  ) : (
+                    <>
+                      <ThumbsUp className="w-6 h-6" /> I confirm this issue
+                    </>
+                  )}
+                </button>
               </div>
             </div>
           );
         })}
 
         {publicComplaints.length === 0 && (
-          <div className="card py-16 text-center">
-            <p className="text-4xl mb-3">🎉</p>
-            <p className="text-sm" style={{color:'var(--text-secondary)'}}>{t.no_complaints}</p>
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl p-10 text-center">
+            <div className="w-16 h-16 rounded-full bg-emerald-100 flex items-center justify-center mx-auto mb-4">
+              <span className="text-3xl">🎉</span>
+            </div>
+            <h3 className="text-xl font-extrabold text-[var(--text-primary)] mb-2">No active issues!</h3>
+            <p className="text-[var(--text-muted)] font-medium">Your community is running smoothly.</p>
           </div>
         )}
       </div>

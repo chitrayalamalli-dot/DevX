@@ -2,26 +2,30 @@
 
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useComplaintStore, LocationData } from '@/store/complaintStore';
+import { useAuthStore } from '@/store/authStore';
 import { useUiStore, dict } from '@/store/uiStore';
-import { Mic, Keyboard, Search, CheckCircle2, Droplets, Construction, ShieldAlert, Zap, TreePine, Square } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { Mic, Keyboard, CheckCircle2, Droplets, Construction, ShieldAlert, Zap, TreePine, Square, EyeOff, Eye, Copy, ArrowLeft } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import LocationPicker from '@/components/LocationPicker';
-import BackButton from '@/components/BackButton';
 
 const CATEGORIES = [
-  { id: 'water', label: 'Water', icon: Droplets, color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300' },
-  { id: 'roads', label: 'Roads', icon: Construction, color: 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300' },
-  { id: 'safety', label: 'Safety', icon: ShieldAlert, color: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300' },
-  { id: 'electricity', label: 'Power', icon: Zap, color: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300' },
-  { id: 'environment', label: 'Environ.', icon: TreePine, color: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' },
+  { id: 'water', label: 'Water', icon: Droplets, color: 'text-blue-600 bg-blue-100' },
+  { id: 'roads', label: 'Roads', icon: Construction, color: 'text-orange-600 bg-orange-100' },
+  { id: 'safety', label: 'Safety', icon: ShieldAlert, color: 'text-red-600 bg-red-100' },
+  { id: 'electricity', label: 'Power', icon: Zap, color: 'text-yellow-600 bg-yellow-100' },
+  { id: 'environment', label: 'Other', icon: TreePine, color: 'text-green-600 bg-green-100' },
 ];
 
-export default function Home() {
+export default function ComplaintSubmission() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialMode = searchParams.get('mode') || 'voice';
+
+  const [mode, setMode] = useState<'voice' | 'text'>(initialMode as 'voice' | 'text');
   const [isRecording, setIsRecording] = useState(false);
   const [text, setText] = useState('');
-  const [showTypeInput, setShowTypeInput] = useState(false);
+  const [category, setCategory] = useState<string>('');
   const [isAnonymous, setIsAnonymous] = useState(true);
-  const [isSensitive, setIsSensitive] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
   const [speechSupported, setSpeechSupported] = useState(true);
@@ -30,15 +34,10 @@ export default function Home() {
 
   const { language } = useUiStore();
   const t = dict[language];
-  const { addComplaint, complaints } = useComplaintStore();
-  const router = useRouter();
+  const { addComplaint } = useComplaintStore();
+  const { user } = useAuthStore();
+  
   const recognitionRef = useRef<any>(null);
-  const textRef = useRef(text);
-
-  // Keep textRef in sync with text state
-  useEffect(() => {
-    textRef.current = text;
-  }, [text]);
 
   // Initialize SpeechRecognition once
   useEffect(() => {
@@ -48,11 +47,10 @@ export default function Home() {
 
     if (!SpeechRecognition) {
       setSpeechSupported(false);
-      setShowTypeInput(true);
+      setMode('text');
       return;
     }
 
-    // Abort previous instance if language changed
     if (recognitionRef.current) {
       try { recognitionRef.current.abort(); } catch {}
     }
@@ -60,7 +58,7 @@ export default function Home() {
     const recognition = new SpeechRecognition();
     recognition.continuous = true;
     recognition.interimResults = true;
-    recognition.lang = language === 'hi' ? 'hi-IN' : 'en-US';
+    recognition.lang = language === 'hi' ? 'hi-IN' : language === 'te' ? 'te-IN' : 'en-US';
 
     recognition.onresult = (event: any) => {
       let transcript = '';
@@ -71,26 +69,17 @@ export default function Home() {
     };
 
     recognition.onerror = (event: any) => {
-      console.error('Speech error:', event.error);
       setIsRecording(false);
       if (event.error === 'not-allowed') {
-        setMicError('Microphone access denied. Click the 🔒 icon in your browser address bar → Allow microphone.');
-      } else if (event.error === 'no-speech') {
-        setMicError('No speech detected. Please try speaking again.');
-      } else if (event.error === 'network') {
-        setMicError('Network error. Speech recognition needs an internet connection in Chrome.');
-      } else if (event.error === 'aborted') {
-        // User or system aborted — don't show error
-        return;
+        setMicError('Microphone access denied. Allow it in browser settings.');
       } else {
         setMicError(`Speech error: ${event.error}. Please type your complaint instead.`);
       }
-      setShowTypeInput(true);
+      setMode('text');
     };
 
     recognition.onend = () => {
       setIsRecording(false);
-      setShowTypeInput(true);
     };
 
     recognitionRef.current = recognition;
@@ -102,85 +91,49 @@ export default function Home() {
 
   const startRecording = useCallback(async () => {
     setMicError('');
+    if (!recognitionRef.current) return;
 
-    if (!recognitionRef.current) {
-      setSpeechSupported(false);
-      setShowTypeInput(true);
-      setMicError('Voice recording is not supported in this browser. Please use Chrome or Edge.');
-      return;
-    }
-
-    // First, request microphone permission explicitly
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      // Got permission — stop the stream immediately, SpeechRecognition will handle it
       stream.getTracks().forEach(track => track.stop());
     } catch (permErr: any) {
-      console.error('Mic permission error:', permErr);
-      if (permErr.name === 'NotAllowedError') {
-        setMicError('Microphone blocked! Click the 🔒 icon in your browser address bar → Allow microphone → Reload page.');
-      } else if (permErr.name === 'NotFoundError') {
-        setMicError('No microphone found. Please connect a microphone and try again.');
-      } else {
-        setMicError('Cannot access microphone. Please check your device settings.');
-      }
-      setShowTypeInput(true);
+      setMicError('Microphone blocked! Please allow microphone access.');
+      setMode('text');
       return;
     }
 
-    // Abort previous session if any
     try { recognitionRef.current.abort(); } catch {}
-
-    // Small delay to let abort complete
     await new Promise(resolve => setTimeout(resolve, 100));
 
     try {
-      setText('');
+      if (!text) setText(''); // only clear if empty so they can resume
       recognitionRef.current.start();
       setIsRecording(true);
     } catch (err: any) {
-      console.error('Failed to start recording:', err);
-      if (err.name === 'InvalidStateError') {
-        // Already running — try stopping and restarting
-        try {
-          recognitionRef.current.abort();
-          await new Promise(resolve => setTimeout(resolve, 200));
-          recognitionRef.current.start();
-          setIsRecording(true);
-          return;
-        } catch {}
-      }
-      setMicError('Could not start voice recording. Please type your complaint below.');
-      setShowTypeInput(true);
+      setMode('text');
     }
-  }, []);
+  }, [text]);
 
   const stopRecording = useCallback(() => {
     if (recognitionRef.current && isRecording) {
-      try {
-        recognitionRef.current.stop();
-      } catch {}
+      try { recognitionRef.current.stop(); } catch {}
     }
     setIsRecording(false);
-    setShowTypeInput(true);
   }, [isRecording]);
 
   const handleSubmit = async () => {
-    if (!text.trim()) return;
+    if (!text.trim() || !category) return;
     setIsSubmitting(true);
     try {
       const summary = text.length > 60 ? text.substring(0, 57) + '...' : text;
       const id = await addComplaint({
-        text,
+        text: `[${category.toUpperCase()}] ${text}`,
         summary,
         is_anonymous: isAnonymous,
-        is_sensitive: isSensitive,
+        is_sensitive: false,
         location: location || undefined,
       });
       setSubmittedId(id);
-      setText('');
-      setShowTypeInput(false);
-      setLocation(null);
     } catch {
       alert('Failed to submit. Please try again.');
     } finally {
@@ -188,315 +141,170 @@ export default function Home() {
     }
   };
 
-  const resolvedComplaints = complaints.filter(c => c.status === 'resolved').slice(0, 3);
+  const copyToClipboard = () => {
+    if (submittedId) {
+      navigator.clipboard.writeText(submittedId);
+      alert('ID Copied!');
+    }
+  };
 
   // ---- SUCCESS SCREEN ----
   if (submittedId) {
     return (
-      <div className="px-4 py-8 flex flex-col items-center justify-center min-h-[70vh]">
-        <div className="floating">
-          <div className="w-24 h-24 rounded-full bg-gradient-to-br from-emerald-400 to-blue-500 flex items-center justify-center mb-6 mx-auto shadow-lg">
-            <CheckCircle2 className="w-12 h-12 text-white" />
+      <div className="px-4 py-8 flex flex-col items-center justify-center min-h-[80vh] animate-in fade-in zoom-in duration-500">
+        <div className="w-32 h-32 rounded-full bg-emerald-100 flex items-center justify-center mb-8 relative">
+          <div className="absolute inset-0 rounded-full bg-emerald-400 animate-ping opacity-20"></div>
+          <CheckCircle2 className="w-16 h-16 text-emerald-600" />
+        </div>
+        
+        <h2 className="text-3xl font-extrabold text-[var(--text-primary)] mb-2 text-center">Complaint Submitted!</h2>
+        <p className="text-lg text-[var(--text-muted)] mb-8 text-center max-w-xs">Your voice has been recorded and sent to the authorities securely.</p>
+        
+        <div className="w-full max-w-sm bg-[var(--surface)] border-2 border-[var(--border)] rounded-3xl p-6 mb-8 text-center shadow-lg">
+          <p className="text-sm font-bold text-[var(--text-muted)] uppercase tracking-widest mb-2">Your Tracking ID</p>
+          <div className="flex items-center justify-center gap-3">
+            <code className="text-2xl font-mono font-bold text-blue-600">{submittedId.slice(0,8)}</code>
+            <button onClick={copyToClipboard} className="p-2 bg-blue-50 text-blue-600 rounded-xl active:scale-95 transition-transform">
+              <Copy className="w-5 h-5" />
+            </button>
           </div>
         </div>
-        <h2 className="text-2xl font-bold mb-2" style={{color:'var(--text-primary)'}}>{t.complaint_success}</h2>
-        <p className="text-sm mb-6" style={{color:'var(--text-secondary)'}}>{t.your_id_is}</p>
-        <div className="card px-6 py-4 mb-8 text-center">
-          <code className="text-2xl font-mono font-bold text-blue-600 dark:text-blue-400 select-all">{submittedId}</code>
-        </div>
-        <div className="flex gap-3 w-full max-w-xs">
-          <button onClick={() => router.push(`/user/track?id=${submittedId}`)} className="flex-1 py-3 rounded-2xl bg-blue-600 text-white font-semibold text-sm">
-            {t.track_my_complaint}
-          </button>
-          <button onClick={() => setSubmittedId(null)} className="flex-1 py-3 rounded-2xl font-semibold text-sm" style={{background:'var(--surface-card)', color:'var(--text-primary)', border:'1px solid var(--border)'}}>
-            New Report
-          </button>
-        </div>
+
+        <button onClick={() => router.push(`/user/track?id=${submittedId}`)} className="w-full max-w-sm py-4 rounded-full bg-blue-600 text-white font-extrabold text-lg shadow-xl shadow-blue-500/30 active:scale-[0.98] transition-transform">
+          Track Status Now
+        </button>
       </div>
     );
   }
 
   return (
-    <div className="px-4 py-6 space-y-6">
-      <BackButton />
-      {/* Hero */}
-      <div className="text-center pt-2 pb-4">
-        <h1 className="text-[26px] font-extrabold leading-tight mb-2" style={{color:'var(--text-primary)'}}>{t.hero_title}</h1>
-        <p className="text-sm leading-relaxed max-w-[280px] mx-auto" style={{color:'var(--text-secondary)'}}>{t.hero_subtitle}</p>
+    <div className="px-4 py-6 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-24 max-w-md mx-auto">
+      
+      <div className="flex items-center gap-3">
+        <button onClick={() => router.push('/user/home')} className="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-full text-[var(--text-primary)]">
+          <ArrowLeft className="w-5 h-5" />
+        </button>
+        <h1 className="text-2xl font-extrabold text-[var(--text-primary)]">Report Issue</h1>
       </div>
 
-      {/* Big Mic Button */}
-      <div className="flex justify-center py-4">
+      {/* Tabs */}
+      <div className="flex p-1.5 bg-[var(--surface)] border border-[var(--border)] rounded-full shadow-inner">
         <button
-          onClick={isRecording ? stopRecording : startRecording}
-          className={`relative w-[140px] h-[140px] rounded-full flex items-center justify-center transition-all active:scale-95 ${
-            isRecording
-              ? 'bg-red-500 mic-btn-recording'
-              : 'bg-gradient-to-br from-blue-500 to-blue-600 mic-btn'
-          }`}
-          aria-label={isRecording ? 'Stop recording' : 'Start voice recording'}
+          onClick={() => setMode('voice')}
+          className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-full font-bold transition-all ${mode === 'voice' ? 'bg-blue-600 text-white shadow-md' : 'text-[var(--text-muted)]'}`}
         >
-          {isRecording ? (
-            <div className="flex flex-col items-center gap-2">
-              <div className="flex items-center gap-[3px]">
-                {[1,2,3,4,5].map(i => (
-                  <div key={i} className={`w-[4px] bg-white rounded-full soundbar-${i}`} style={{height:12}} />
-                ))}
-              </div>
-              <Square className="w-6 h-6 text-white fill-white" />
-            </div>
-          ) : (
-            <Mic className="w-16 h-16 text-white" />
-          )}
+          <Mic className="w-5 h-5" /> Voice
+        </button>
+        <button
+          onClick={() => setMode('text')}
+          className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-full font-bold transition-all ${mode === 'text' ? 'bg-emerald-600 text-white shadow-md' : 'text-[var(--text-muted)]'}`}
+        >
+          <Keyboard className="w-5 h-5" /> Type
         </button>
       </div>
 
-      <p className="text-center text-sm font-medium" style={{color: isRecording ? '#ef4444' : 'var(--text-secondary)'}}>
-        {isRecording ? (
-          <span>{t.recording}<br/><span className="text-xs opacity-70">{t.tap_to_stop}</span></span>
-        ) : (
-          speechSupported ? t.record_voice : 'Voice not supported in this browser. Type below.'
-        )}
-      </p>
-
-      {/* Error Message */}
-      {micError && (
-        <div className="card p-3 border-l-4 border-orange-400 bg-orange-50 dark:bg-orange-900/10">
-          <p className="text-sm text-orange-700 dark:text-orange-300">{micError}</p>
-        </div>
-      )}
-
-      {/* Text Area (shows after recording or when user clicks Type Instead) */}
-      {(text || showTypeInput) && (
-        <div className="card p-4 space-y-3">
-          {text && (
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
-                {isRecording ? '🎙️ Live Transcription' : '✅ Transcribed'}
-              </span>
-            </div>
-          )}
-          <textarea
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder={language === 'hi' ? 'यहाँ टाइप करें या माइक बटन दबाएं...' : 'Type your complaint here or tap the mic button above...'}
-            className="w-full h-28 p-3 rounded-xl text-sm resize-none border"
-            style={{background:'var(--surface-dim)', borderColor:'var(--border)', color:'var(--text-primary)'}}
-          />
-
-          {/* Category chips */}
-          {text.trim() && (
-            <div className="flex flex-wrap gap-2">
-              {CATEGORIES.slice(0, 2).map(cat => {
-                const Icon = cat.icon;
-                return (
-                  <span key={cat.id} className={`chip ${cat.color}`}>
-                    <Icon className="w-3 h-3" />
-                    {cat.label}
-                  </span>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Location Picker */}
-          <LocationPicker location={location} onLocationChange={setLocation} />
-
-          {/* ── Identity Selection ── */}
-          <div className="space-y-2 pt-1">
-            <p className="text-xs font-bold uppercase tracking-wider" style={{color:'var(--text-muted)'}}>
-              How do you want to report?
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              {/* Anonymous Card */}
-              <button
-                type="button"
-                onClick={() => setIsAnonymous(true)}
-                className={`card p-4 text-center transition-all active:scale-[0.97] ${
-                  isAnonymous ? 'ring-2 ring-blue-500 shadow-md' : 'opacity-60'
-                }`}
-              >
-                <div className={`w-12 h-12 rounded-2xl mx-auto mb-2 flex items-center justify-center text-2xl ${
-                  isAnonymous ? 'bg-blue-100 dark:bg-blue-900/30' : 'bg-gray-100 dark:bg-gray-800'
-                }`}>
-                  🕶️
-                </div>
-                <p className="text-sm font-bold mb-0.5" style={{color:'var(--text-primary)'}}>Hide My Name</p>
-                <p className="text-[10px] leading-tight" style={{color:'var(--text-muted)'}}>
-                  Your identity will not be shown
-                </p>
-                {isAnonymous && (
-                  <div className="mt-2 text-[10px] font-bold text-blue-600 bg-blue-50 dark:bg-blue-900/20 dark:text-blue-400 px-2 py-0.5 rounded-full inline-block">
-                    ✓ Selected
-                  </div>
-                )}
-              </button>
-
-              {/* Show Name Card */}
-              <button
-                type="button"
-                onClick={() => setIsAnonymous(false)}
-                className={`card p-4 text-center transition-all active:scale-[0.97] ${
-                  !isAnonymous ? 'ring-2 ring-emerald-500 shadow-md' : 'opacity-60'
-                }`}
-              >
-                <div className={`w-12 h-12 rounded-2xl mx-auto mb-2 flex items-center justify-center text-2xl ${
-                  !isAnonymous ? 'bg-emerald-100 dark:bg-emerald-900/30' : 'bg-gray-100 dark:bg-gray-800'
-                }`}>
-                  👤
-                </div>
-                <p className="text-sm font-bold mb-0.5" style={{color:'var(--text-primary)'}}>Show My Name</p>
-                <p className="text-[10px] leading-tight" style={{color:'var(--text-muted)'}}>
-                  Your name will be visible
-                </p>
-                {!isAnonymous && (
-                  <div className="mt-2 text-[10px] font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20 dark:text-emerald-400 px-2 py-0.5 rounded-full inline-block">
-                    ✓ Selected
-                  </div>
-                )}
-              </button>
-            </div>
-          </div>
-
-          {/* ── Sensitivity Selection ── */}
-          <div className="space-y-2">
-            <p className="text-xs font-bold uppercase tracking-wider" style={{color:'var(--text-muted)'}}>
-              Complaint sensitivity
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setIsSensitive(false)}
-                className={`card p-4 text-center transition-all active:scale-[0.97] ${
-                  !isSensitive ? 'ring-2 ring-blue-500 shadow-md' : 'opacity-60'
-                }`}
-              >
-                <div className={`w-12 h-12 rounded-2xl mx-auto mb-2 flex items-center justify-center text-2xl ${
-                  !isSensitive ? 'bg-blue-100 dark:bg-blue-900/30' : 'bg-gray-100 dark:bg-gray-800'
-                }`}>
-                  📢
-                </div>
-                <p className="text-sm font-bold mb-0.5" style={{color:'var(--text-primary)'}}>Normal</p>
-                <p className="text-[10px] leading-tight" style={{color:'var(--text-muted)'}}>
-                  Visible to all users
-                </p>
-                {!isSensitive && (
-                  <div className="mt-2 text-[10px] font-bold text-blue-600 bg-blue-50 dark:bg-blue-900/20 dark:text-blue-400 px-2 py-0.5 rounded-full inline-block">
-                    ✓ Selected
-                  </div>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsSensitive(true)}
-                className={`card p-4 text-center transition-all active:scale-[0.97] ${
-                  isSensitive ? 'ring-2 ring-red-500 shadow-md' : 'opacity-60'
-                }`}
-              >
-                <div className={`w-12 h-12 rounded-2xl mx-auto mb-2 flex items-center justify-center text-2xl ${
-                  isSensitive ? 'bg-red-100 dark:bg-red-900/30' : 'bg-gray-100 dark:bg-gray-800'
-                }`}>
-                  ⚠️
-                </div>
-                <p className="text-sm font-bold mb-0.5" style={{color:'var(--text-primary)'}}>Sensitive</p>
-                <p className="text-[10px] leading-tight" style={{color:'var(--text-muted)'}}>
-                  Only admin can see details
-                </p>
-                {isSensitive && (
-                  <div className="mt-2 text-[10px] font-bold text-red-600 bg-red-50 dark:bg-red-900/20 dark:text-red-400 px-2 py-0.5 rounded-full inline-block">
-                    ✓ Selected
-                  </div>
-                )}
-              </button>
-            </div>
-          </div>
-
-          {/* ── Summary Preview ── */}
-          <div className="p-3 rounded-xl space-y-1.5" style={{background:'var(--surface-dim)'}}>
-            <p className="text-[10px] font-bold uppercase tracking-wider" style={{color:'var(--text-muted)'}}>
-              Submission Summary
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <span className={`text-[11px] font-semibold px-2.5 py-1 rounded-full inline-flex items-center gap-1 ${
-                isAnonymous
-                  ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
-                  : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-              }`}>
-                {isAnonymous ? '🕶️ Anonymous' : '👤 Name Visible'}
-              </span>
-              {location && (
-                <span className={`text-[11px] font-semibold px-2.5 py-1 rounded-full inline-flex items-center gap-1 ${
-                  location.hideExact
-                    ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300'
-                    : 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300'
-                }`}>
-                  {location.hideExact ? '🌐 Approximate Area' : '📍 Exact Location'}
-                </span>
-              )}
-              <span className={`text-[11px] font-semibold px-2.5 py-1 rounded-full inline-flex items-center gap-1 ${
-                isSensitive
-                  ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
-                  : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'
-              }`}>
-                {isSensitive ? '⚠️ Sensitive' : '📢 Normal'}
-              </span>
-            </div>
-            <p className="text-[10px]" style={{color:'var(--text-muted)'}}>
-              You can change these settings before submitting.
-            </p>
-          </div>
-
-          {/* Submit */}
-          <button
-            onClick={handleSubmit}
-            disabled={isSubmitting || !text.trim()}
-            className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-blue-600 to-emerald-500 text-white font-bold text-sm disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-[0.98] shadow-lg"
-          >
-            {isSubmitting ? 'Submitting...' : t.submit_complaint}
-          </button>
-        </div>
-      )}
-
-      {/* Secondary Actions (only when text input is hidden) */}
-      {!showTypeInput && !text && (
-        <div className="flex gap-3">
-          <button
-            onClick={() => setShowTypeInput(true)}
-            className="flex-1 card flex items-center justify-center gap-2 py-4 text-sm font-semibold transition active:scale-[0.98]"
-            style={{color:'var(--text-primary)'}}
-          >
-            <Keyboard className="w-5 h-5 text-blue-500" />
-            {t.type_complaint}
-          </button>
-          <button
-            onClick={() => router.push('/user/track')}
-            className="flex-1 card flex items-center justify-center gap-2 py-4 text-sm font-semibold transition active:scale-[0.98]"
-            style={{color:'var(--text-primary)'}}
-          >
-            <Search className="w-5 h-5 text-emerald-500" />
-            {t.track_my_complaint}
-          </button>
-        </div>
-      )}
-
-      {/* Recently Resolved */}
-      {resolvedComplaints.length > 0 && (
-        <div>
-          <h3 className="text-sm font-bold mb-3" style={{color:'var(--text-secondary)'}}>{t.recent_resolved}</h3>
-          <div className="space-y-2">
-            {resolvedComplaints.map(c => (
-              <div key={c.id} className="card px-4 py-3 flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-600 text-sm">✔️</div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium truncate" style={{color:'var(--text-primary)'}}>{c.summary}</p>
-                  <p className="text-[11px]" style={{color:'var(--text-muted)'}}>{new Date(c.created_at).toLocaleDateString()}</p>
+      {/* Input Area */}
+      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl p-6 shadow-sm">
+        {mode === 'voice' ? (
+          <div className="flex flex-col items-center">
+            <button
+              onClick={isRecording ? stopRecording : startRecording}
+              className={`relative w-32 h-32 rounded-full flex items-center justify-center transition-all active:scale-95 shadow-xl mb-6 ${
+                isRecording
+                  ? 'bg-red-500 shadow-red-500/40 animate-pulse'
+                  : 'bg-blue-600 shadow-blue-500/40'
+              }`}
+            >
+              {isRecording ? <Square className="w-12 h-12 text-white fill-white" /> : <Mic className="w-14 h-14 text-white" />}
+            </button>
+            <h3 className={`text-xl font-bold mb-2 ${isRecording ? 'text-red-500' : 'text-[var(--text-primary)]'}`}>
+              {isRecording ? 'Listening...' : 'Tap to Speak'}
+            </h3>
+            {text && (
+              <div className="w-full bg-blue-50 dark:bg-blue-900/20 p-4 rounded-2xl border border-blue-100 dark:border-blue-900/50 mt-4">
+                <p className="text-[var(--text-primary)] font-medium leading-relaxed">{text}</p>
+                <div className="flex justify-end mt-2">
+                  <button onClick={() => setMode('text')} className="text-xs font-bold text-blue-600 underline">Edit Text</button>
                 </div>
               </div>
-            ))}
+            )}
+          </div>
+        ) : (
+          <div>
+            <textarea
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder="Describe the issue in detail..."
+              className="w-full h-40 bg-[var(--surface-dim)] border-none rounded-2xl p-4 text-lg text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:ring-2 focus:ring-emerald-500 outline-none resize-none"
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Category Selection */}
+      <div>
+        <h3 className="text-sm font-bold text-[var(--text-muted)] uppercase tracking-wider mb-3">Select Category</h3>
+        <div className="grid grid-cols-2 gap-3">
+          {CATEGORIES.map(cat => {
+            const Icon = cat.icon;
+            const isSelected = category === cat.id;
+            return (
+              <button
+                key={cat.id}
+                onClick={() => setCategory(cat.id)}
+                className={`p-4 rounded-2xl border-2 flex items-center gap-3 transition-all active:scale-95 ${
+                  isSelected 
+                    ? `border-blue-500 bg-blue-50 dark:bg-blue-900/20 shadow-md` 
+                    : `border-[var(--border)] bg-[var(--surface)] opacity-70 hover:opacity-100`
+                }`}
+              >
+                <div className={`w-10 h-10 rounded-full flex items-center justify-center ${cat.color} ${isSelected ? 'scale-110' : ''}`}>
+                  <Icon className="w-5 h-5" />
+                </div>
+                <span className={`font-bold ${isSelected ? 'text-blue-700 dark:text-blue-400' : 'text-[var(--text-primary)]'}`}>
+                  {cat.label}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* Location */}
+      <LocationPicker location={location} onLocationChange={setLocation} />
+
+      {/* Anonymity Toggle */}
+      <div className={`p-5 rounded-3xl border-2 transition-all cursor-pointer ${isAnonymous ? 'bg-indigo-50 border-indigo-200 dark:bg-indigo-900/20 dark:border-indigo-800' : 'bg-[var(--surface)] border-[var(--border)]'}`} onClick={() => setIsAnonymous(!isAnonymous)}>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <div className={`w-12 h-12 rounded-full flex items-center justify-center ${isAnonymous ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/30' : 'bg-gray-200 text-gray-500 dark:bg-gray-800'}`}>
+              {isAnonymous ? <EyeOff className="w-6 h-6" /> : <Eye className="w-6 h-6" />}
+            </div>
+            <div>
+              <h3 className={`font-extrabold text-lg ${isAnonymous ? 'text-indigo-900 dark:text-indigo-300' : 'text-[var(--text-primary)]'}`}>
+                {isAnonymous ? 'Identity Hidden' : 'Identity Visible'}
+              </h3>
+              <p className={`text-sm font-medium ${isAnonymous ? 'text-indigo-700/80 dark:text-indigo-400/80' : 'text-[var(--text-muted)]'}`}>
+                {isAnonymous ? 'Authorities will not see your name' : 'Your name will be sent to authorities'}
+              </p>
+            </div>
+          </div>
+          {/* Custom Toggle UI */}
+          <div className={`w-14 h-8 rounded-full p-1 transition-colors ${isAnonymous ? 'bg-indigo-600' : 'bg-gray-300 dark:bg-gray-700'}`}>
+            <div className={`w-6 h-6 rounded-full bg-white transition-transform ${isAnonymous ? 'translate-x-6' : 'translate-x-0'}`}></div>
           </div>
         </div>
-      )}
+      </div>
+
+      {/* Submit Button */}
+      <button
+        onClick={handleSubmit}
+        disabled={isSubmitting || !text.trim() || !category}
+        className="w-full py-5 rounded-full bg-blue-600 text-white font-extrabold text-xl shadow-xl shadow-blue-500/30 active:scale-[0.98] transition-transform disabled:opacity-50 disabled:shadow-none mt-8 flex items-center justify-center gap-2"
+      >
+        {isSubmitting ? 'Submitting securely...' : 'Submit Report'}
+      </button>
+
     </div>
   );
 }

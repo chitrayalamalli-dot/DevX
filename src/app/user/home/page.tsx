@@ -1,77 +1,85 @@
 'use client';
 
 import { useUiStore, dict } from '@/store/uiStore';
-import { useComplaintStore } from '@/store/complaintStore';
 import { useAuthStore } from '@/store/authStore';
-import { ShieldAlert, PlusCircle, Search, Users, Activity } from 'lucide-react';
+import { Mic, Keyboard, MapPin, ShieldAlert, AlertTriangle } from 'lucide-react';
 import Link from 'next/link';
 
 export default function UserHome() {
   const { language } = useUiStore();
   const t = dict[language];
   const { user } = useAuthStore();
-  const { complaints } = useComplaintStore();
 
-  const userComplaints = complaints.filter(c => c.id.startsWith('CMP')); // Just showing some stats
-  const resolvedCount = complaints.filter(c => c.status === 'resolved').length;
+  const isGuest = user?.name === 'Guest Citizen';
 
   return (
-    <div className="px-4 py-6 space-y-6">
-      {/* Welcome Banner */}
-      <div className="card p-5 bg-gradient-to-br from-blue-600 to-emerald-600 text-white border-0 shadow-lg relative overflow-hidden">
-        <div className="relative z-10">
-          <h1 className="text-xl font-bold mb-1">Welcome back, {user?.name || 'Citizen'}</h1>
-          <p className="text-blue-100 text-sm">Your voice makes the community safer.</p>
+    <div className="px-4 py-8 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-24">
+      
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-extrabold text-[var(--text-primary)]">
+            Hello, {isGuest ? 'Friend' : user?.name?.split(' ')[0]} 👋
+          </h1>
+          <p className="text-[var(--text-muted)] font-medium mt-1">What would you like to do today?</p>
         </div>
-        <ShieldAlert className="absolute -right-4 -bottom-4 w-32 h-32 text-white opacity-10" />
-      </div>
-
-      {/* Quick Actions */}
-      <div>
-        <h2 className="text-sm font-bold mb-3" style={{color:'var(--text-secondary)'}}>Quick Actions</h2>
-        <div className="grid grid-cols-2 gap-3">
-          <Link href="/user/complaint" className="card p-4 flex flex-col items-center justify-center text-center gap-2 hover:bg-blue-50 dark:hover:bg-blue-900/10 transition">
-            <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400">
-              <PlusCircle className="w-5 h-5" />
-            </div>
-            <span className="text-xs font-semibold" style={{color:'var(--text-primary)'}}>{t.speak_complaint}</span>
-          </Link>
-
-          <Link href="/user/track" className="card p-4 flex flex-col items-center justify-center text-center gap-2 hover:bg-emerald-50 dark:hover:bg-emerald-900/10 transition">
-            <div className="w-10 h-10 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-              <Search className="w-5 h-5" />
-            </div>
-            <span className="text-xs font-semibold" style={{color:'var(--text-primary)'}}>{t.track_my_complaint}</span>
-          </Link>
-
-          <Link href="/user/community" className="card p-4 flex flex-col items-center justify-center text-center gap-2 hover:bg-purple-50 dark:hover:bg-purple-900/10 transition">
-            <div className="w-10 h-10 rounded-full bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center text-purple-600 dark:text-purple-400">
-              <Users className="w-5 h-5" />
-            </div>
-            <span className="text-xs font-semibold" style={{color:'var(--text-primary)'}}>{t.community}</span>
-          </Link>
+        <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-emerald-500 flex items-center justify-center shadow-lg">
+          <ShieldAlert className="w-6 h-6 text-white" />
         </div>
       </div>
 
-      {/* Community Stats */}
-      <div>
-        <h2 className="text-sm font-bold mb-3" style={{color:'var(--text-secondary)'}}>Platform Impact</h2>
-        <div className="card p-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center text-orange-600">
-              <Activity className="w-5 h-5" />
+      {/* Primary Actions - MASSIVE BUTTONS */}
+      <div className="space-y-4">
+        <Link href="/user/complaint?mode=voice" className="block w-full bg-blue-600 rounded-3xl p-6 text-white shadow-xl shadow-blue-500/30 active:scale-[0.98] transition-transform relative overflow-hidden group">
+          <div className="absolute -right-8 -top-8 w-32 h-32 bg-white/10 rounded-full blur-2xl group-hover:bg-white/20 transition-colors"></div>
+          <div className="flex items-center gap-6 relative z-10">
+            <div className="w-20 h-20 rounded-full bg-white/20 flex items-center justify-center shrink-0 backdrop-blur-md border border-white/20">
+              <Mic className="w-10 h-10" />
             </div>
             <div>
-              <p className="text-sm font-bold" style={{color:'var(--text-primary)'}}>{complaints.length} Total Issues</p>
-              <p className="text-xs" style={{color:'var(--text-muted)'}}>Reported by community</p>
+              <h2 className="text-2xl font-extrabold mb-1">Speak Complaint</h2>
+              <p className="text-blue-100 font-medium">Record your voice easily</p>
             </div>
           </div>
-          <div className="text-right">
-            <p className="text-lg font-bold text-emerald-600">{resolvedCount}</p>
-            <p className="text-[10px] font-semibold uppercase tracking-wider" style={{color:'var(--text-muted)'}}>Resolved</p>
+        </Link>
+
+        <Link href="/user/complaint?mode=text" className="block w-full bg-emerald-600 rounded-3xl p-6 text-white shadow-xl shadow-emerald-500/30 active:scale-[0.98] transition-transform relative overflow-hidden group">
+          <div className="absolute -right-8 -top-8 w-32 h-32 bg-white/10 rounded-full blur-2xl group-hover:bg-white/20 transition-colors"></div>
+          <div className="flex items-center gap-6 relative z-10">
+            <div className="w-20 h-20 rounded-full bg-white/20 flex items-center justify-center shrink-0 backdrop-blur-md border border-white/20">
+              <Keyboard className="w-10 h-10" />
+            </div>
+            <div>
+              <h2 className="text-2xl font-extrabold mb-1">Type Complaint</h2>
+              <p className="text-emerald-100 font-medium">Write down your issue</p>
+            </div>
           </div>
+        </Link>
+
+        <Link href="/user/track" className="block w-full bg-[var(--surface)] border-2 border-[var(--border)] rounded-3xl p-6 text-[var(--text-primary)] shadow-lg active:scale-[0.98] transition-transform">
+          <div className="flex items-center gap-6">
+            <div className="w-20 h-20 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0 border border-[var(--border)]">
+              <MapPin className="w-10 h-10 text-slate-600 dark:text-slate-400" />
+            </div>
+            <div>
+              <h2 className="text-2xl font-extrabold mb-1">Track Complaint</h2>
+              <p className="text-[var(--text-muted)] font-medium">Check the status</p>
+            </div>
+          </div>
+        </Link>
+      </div>
+
+      {/* Safety Notice */}
+      <div className="bg-orange-50 dark:bg-orange-900/20 border-2 border-orange-200 dark:border-orange-900/50 rounded-3xl p-5 flex items-start gap-4">
+        <div className="w-12 h-12 rounded-full bg-orange-100 dark:bg-orange-900/50 flex items-center justify-center shrink-0 text-orange-600 dark:text-orange-400">
+          <AlertTriangle className="w-6 h-6" />
+        </div>
+        <div>
+          <h3 className="text-lg font-bold text-orange-800 dark:text-orange-300">Safe & Anonymous</h3>
+          <p className="text-orange-700/80 dark:text-orange-400/80 font-medium mt-1">Your identity is hidden from officials unless you choose to share it.</p>
         </div>
       </div>
+
     </div>
   );
 }
