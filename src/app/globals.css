@@ -1,0 +1,205 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Primary palette - trust-building blues */
+  --primary-50: #eff6ff;
+  --primary-100: #dbeafe;
+  --primary-200: #bfdbfe;
+  --primary-300: #93c5fd;
+  --primary-400: #60a5fa;
+  --primary-500: #3b82f6;
+  --primary-600: #2563eb;
+  --primary-700: #1d4ed8;
+
+  /* Accent greens - safety/success */
+  --accent-50: #ecfdf5;
+  --accent-100: #d1fae5;
+  --accent-200: #a7f3d0;
+  --accent-300: #6ee7b7;
+  --accent-400: #34d399;
+  --accent-500: #10b981;
+  --accent-600: #059669;
+
+  /* Warm orange for alerts */
+  --warn-400: #fb923c;
+  --warn-500: #f97316;
+
+  /* Surfaces */
+  --surface: #ffffff;
+  --surface-dim: #f8fafc;
+  --surface-card: #ffffff;
+  --text-primary: #0f172a;
+  --text-secondary: #64748b;
+  --text-muted: #94a3b8;
+  --border: #e2e8f0;
+  --radius-card: 20px;
+  --radius-button: 16px;
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 3px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.04);
+  --shadow-elevated: 0 4px 24px rgba(0,0,0,0.08);
+  --max-width: 430px;
+}
+
+.dark {
+  --surface: #0f172a;
+  --surface-dim: #1e293b;
+  --surface-card: #1e293b;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --border: #334155;
+  --shadow-card: 0 1px 3px rgba(0,0,0,0.2), 0 4px 12px rgba(0,0,0,0.15);
+  --shadow-elevated: 0 4px 24px rgba(0,0,0,0.3);
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background: var(--surface-dim);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ---- Mobile Shell ---- */
+.app-shell {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  min-height: 100dvh;
+  position: relative;
+  background: var(--surface-dim);
+}
+
+/* ---- Cards ---- */
+.card {
+  background: var(--surface-card);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  border: 1px solid var(--border);
+}
+
+.card-elevated {
+  box-shadow: var(--shadow-elevated);
+}
+
+/* ---- Mic Button ---- */
+@keyframes mic-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(59,130,246,0.5); }
+  50% { box-shadow: 0 0 0 20px rgba(59,130,246,0); }
+}
+@keyframes mic-pulse-recording {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.5); }
+  50% { box-shadow: 0 0 0 28px rgba(239,68,68,0); }
+}
+.mic-btn {
+  animation: mic-pulse 2.5s ease-in-out infinite;
+}
+.mic-btn-recording {
+  animation: mic-pulse-recording 1s ease-in-out infinite;
+}
+
+/* ---- Sound Bars ---- */
+@keyframes soundbar1 { 0%,100% { height: 8px; } 50% { height: 28px; } }
+@keyframes soundbar2 { 0%,100% { height: 12px; } 50% { height: 36px; } }
+@keyframes soundbar3 { 0%,100% { height: 6px; } 50% { height: 20px; } }
+.soundbar-1 { animation: soundbar1 0.6s ease-in-out infinite; }
+.soundbar-2 { animation: soundbar2 0.5s ease-in-out infinite 0.1s; }
+.soundbar-3 { animation: soundbar3 0.7s ease-in-out infinite 0.2s; }
+.soundbar-4 { animation: soundbar1 0.55s ease-in-out infinite 0.15s; }
+.soundbar-5 { animation: soundbar2 0.65s ease-in-out infinite 0.25s; }
+
+/* ---- Timeline Progress ---- */
+.timeline-line {
+  position: absolute;
+  left: 19px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--border);
+}
+.timeline-line-active {
+  background: linear-gradient(to bottom, var(--primary-500), var(--accent-500));
+}
+
+/* ---- Bottom Nav ---- */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: var(--max-width);
+  z-index: 50;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* ---- Badge ---- */
+.badge-anon {
+  background: linear-gradient(135deg, var(--primary-100), var(--accent-100));
+  color: var(--primary-700);
+}
+.dark .badge-anon {
+  background: linear-gradient(135deg, #1e3a5f, #064e3b);
+  color: var(--primary-300);
+}
+
+/* ---- Floating Action ---- */
+@keyframes float {
+  0%,100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.floating { animation: float 3s ease-in-out infinite; }
+
+/* ---- Progress bar ---- */
+.progress-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--primary-500), var(--accent-500));
+  transition: width 0.6s ease;
+}
+
+/* ---- Category chips ---- */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ---- Skeleton Loader ---- */
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.skeleton {
+  background: linear-gradient(90deg, var(--border) 25%, var(--surface-dim) 50%, var(--border) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
+  border-radius: 8px;
+}
+
+/* Scrollbar hiding for mobile feel */
+.hide-scrollbar::-webkit-scrollbar { display: none; }
+.hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
