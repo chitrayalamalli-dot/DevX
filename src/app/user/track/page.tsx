@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useComplaintStore, Complaint } from '@/store/complaintStore';
 import { useUiStore, dict } from '@/store/uiStore';
-import { Search, CheckCircle2, RefreshCw, FileText, ArrowLeft, MapPin, Shield, MessageSquare, ImageIcon } from 'lucide-react';
+import { Search, CheckCircle2, RefreshCw, FileText, ArrowLeft, MapPin, Shield, MessageSquare, ImageIcon, Clock } from 'lucide-react';
 
 export default function TrackContent() {
   const searchParams = useSearchParams();
@@ -49,7 +49,7 @@ export default function TrackContent() {
         <button onClick={() => router.push('/user/home')} className="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-full text-[var(--text-primary)]">
           <ArrowLeft className="w-5 h-5" />
         </button>
-        <h1 className="text-2xl font-extrabold text-[var(--text-primary)]">Track Status</h1>
+        <h1 className="text-2xl font-extrabold text-[var(--text-primary)]">{t.track}</h1>
       </div>
 
       <form onSubmit={handleSearch} className="flex gap-2">
@@ -59,12 +59,12 @@ export default function TrackContent() {
             type="text"
             value={searchId}
             onChange={(e) => setSearchId(e.target.value)}
-            placeholder="Enter Tracking ID..."
+            placeholder={t.track_placeholder || 'Enter Tracking ID...'}
             className="w-full bg-[var(--surface)] border border-[var(--border)] rounded-2xl py-4 pl-12 pr-4 text-base font-bold focus:ring-2 focus:ring-blue-500 outline-none text-[var(--text-primary)] uppercase"
           />
         </div>
         <button type="submit" className="px-6 rounded-2xl bg-blue-600 text-white font-bold active:scale-95 transition-transform shadow-lg shadow-blue-500/30">
-          Track
+          {t.track_button || 'Track'}
         </button>
       </form>
       
@@ -134,7 +134,7 @@ export default function TrackContent() {
                       </div>
                       <div>
                         <p className="font-extrabold text-[var(--text-primary)]">Admin Response</p>
-                        <p className="text-[10px] text-[var(--text-muted)] font-mono">{new Date(update.timestamp).toLocaleDateString()}</p>
+                        <p className="text-[10px] text-[var(--text-muted)] font-mono">{new Date(update.created_at).toLocaleDateString()}</p>
                       </div>
                     </div>
                     <p className="text-[var(--text-secondary)] bg-[var(--surface-dim)] p-4 rounded-2xl">{update.message}</p>

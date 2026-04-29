@@ -67,18 +67,23 @@ export default function Navbar() {
                 }`}
               >
                 {user.role === 'admin' ? <ShieldCheck className="w-3.5 h-3.5" /> : <User className="w-3.5 h-3.5" />}
-                {user.role === 'admin' ? 'Admin' : 'User'}
+                {user.name || (user.role === 'admin' ? 'Admin' : 'User')}
               </button>
 
               {/* Dropdown */}
               {showMenu && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setShowMenu(false)} />
-                  <div className="absolute right-0 top-full mt-2 w-48 card p-2 z-50 shadow-xl">
+                  <div className="absolute right-0 top-full mt-2 w-56 card p-2 z-50 shadow-xl">
                     <div className="px-3 py-2 border-b" style={{borderColor:'var(--border)'}}>
                       <p className="text-xs font-bold" style={{color:'var(--text-primary)'}}>
-                        {user.role === 'admin' ? '🛡️ Admin Mode' : '👤 User Mode'}
+                        {user.role === 'admin' ? '🛡️ ' : '👤 '}{user.name || 'Citizen'}
                       </p>
+                      {user.email && (
+                        <p className="text-[10px] mt-0.5 truncate" style={{color:'var(--text-muted)'}}>
+                          {user.email}
+                        </p>
+                      )}
                       <p className="text-[10px] mt-0.5" style={{color:'var(--text-muted)'}}>
                         {user.role === 'admin' ? 'Full access to all complaints' : 'Report & track complaints'}
                       </p>

@@ -9,11 +9,11 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import LocationPicker from '@/components/LocationPicker';
 
 const CATEGORIES = [
-  { id: 'water', label: 'Water', icon: Droplets, color: 'text-blue-600 bg-blue-100' },
-  { id: 'roads', label: 'Roads', icon: Construction, color: 'text-orange-600 bg-orange-100' },
-  { id: 'safety', label: 'Safety', icon: ShieldAlert, color: 'text-red-600 bg-red-100' },
-  { id: 'electricity', label: 'Power', icon: Zap, color: 'text-yellow-600 bg-yellow-100' },
-  { id: 'environment', label: 'Other', icon: TreePine, color: 'text-green-600 bg-green-100' },
+  { id: 'water', labelKey: 'water', icon: Droplets, color: 'text-blue-600 bg-blue-100' },
+  { id: 'roads', labelKey: 'roads', icon: Construction, color: 'text-orange-600 bg-orange-100' },
+  { id: 'safety', labelKey: 'safety', icon: ShieldAlert, color: 'text-red-600 bg-red-100' },
+  { id: 'electricity', labelKey: 'electricity', icon: Zap, color: 'text-yellow-600 bg-yellow-100' },
+  { id: 'environment', labelKey: 'other', icon: TreePine, color: 'text-green-600 bg-green-100' },
 ];
 
 export default function ComplaintSubmission() {
@@ -58,7 +58,7 @@ export default function ComplaintSubmission() {
     const recognition = new SpeechRecognition();
     recognition.continuous = true;
     recognition.interimResults = true;
-    recognition.lang = language === 'hi' ? 'hi-IN' : language === 'te' ? 'te-IN' : 'en-US';
+    recognition.lang = language === 'hi' ? 'hi-IN' : language === 'kn' ? 'kn-IN' : language === 'ta' ? 'ta-IN' : language === 'te' ? 'te-IN' : 'en-US';
 
     recognition.onresult = (event: any) => {
       let transcript = '';
@@ -157,11 +157,11 @@ export default function ComplaintSubmission() {
           <CheckCircle2 className="w-16 h-16 text-emerald-600" />
         </div>
         
-        <h2 className="text-3xl font-extrabold text-[var(--text-primary)] mb-2 text-center">Complaint Submitted!</h2>
-        <p className="text-lg text-[var(--text-muted)] mb-8 text-center max-w-xs">Your voice has been recorded and sent to the authorities securely.</p>
+        <h2 className="text-3xl font-extrabold text-[var(--text-primary)] mb-2 text-center">{t.complaint_success || 'Complaint Submitted!'}</h2>
+        <p className="text-lg text-[var(--text-muted)] mb-8 text-center max-w-xs">{t.slogan}</p>
         
         <div className="w-full max-w-sm bg-[var(--surface)] border-2 border-[var(--border)] rounded-3xl p-6 mb-8 text-center shadow-lg">
-          <p className="text-sm font-bold text-[var(--text-muted)] uppercase tracking-widest mb-2">Your Tracking ID</p>
+          <p className="text-sm font-bold text-[var(--text-muted)] uppercase tracking-widest mb-2">{t.your_id_is}</p>
           <div className="flex items-center justify-center gap-3">
             <code className="text-2xl font-mono font-bold text-blue-600">{submittedId.slice(0,8)}</code>
             <button onClick={copyToClipboard} className="p-2 bg-blue-50 text-blue-600 rounded-xl active:scale-95 transition-transform">
@@ -171,7 +171,7 @@ export default function ComplaintSubmission() {
         </div>
 
         <button onClick={() => router.push(`/user/track?id=${submittedId}`)} className="w-full max-w-sm py-4 rounded-full bg-blue-600 text-white font-extrabold text-lg shadow-xl shadow-blue-500/30 active:scale-[0.98] transition-transform">
-          Track Status Now
+          {t.track_button}
         </button>
       </div>
     );
@@ -184,7 +184,7 @@ export default function ComplaintSubmission() {
         <button onClick={() => router.push('/user/home')} className="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-full text-[var(--text-primary)]">
           <ArrowLeft className="w-5 h-5" />
         </button>
-        <h1 className="text-2xl font-extrabold text-[var(--text-primary)]">Report Issue</h1>
+        <h1 className="text-2xl font-extrabold text-[var(--text-primary)]">{t.speak_complaint || 'Report Issue'}</h1>
       </div>
 
       {/* Tabs */}
@@ -218,7 +218,7 @@ export default function ComplaintSubmission() {
               {isRecording ? <Square className="w-12 h-12 text-white fill-white" /> : <Mic className="w-14 h-14 text-white" />}
             </button>
             <h3 className={`text-xl font-bold mb-2 ${isRecording ? 'text-red-500' : 'text-[var(--text-primary)]'}`}>
-              {isRecording ? 'Listening...' : 'Tap to Speak'}
+              {isRecording ? t.recording : t.record_voice}
             </h3>
             {text && (
               <div className="w-full bg-blue-50 dark:bg-blue-900/20 p-4 rounded-2xl border border-blue-100 dark:border-blue-900/50 mt-4">
@@ -234,7 +234,7 @@ export default function ComplaintSubmission() {
             <textarea
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="Describe the issue in detail..."
+              placeholder={t.enter_details}
               className="w-full h-40 bg-[var(--surface-dim)] border-none rounded-2xl p-4 text-lg text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:ring-2 focus:ring-emerald-500 outline-none resize-none"
             />
           </div>
@@ -243,7 +243,7 @@ export default function ComplaintSubmission() {
 
       {/* Category Selection */}
       <div>
-        <h3 className="text-sm font-bold text-[var(--text-muted)] uppercase tracking-wider mb-3">Select Category</h3>
+        <h3 className="text-sm font-bold text-[var(--text-muted)] uppercase tracking-wider mb-3">{t.category}</h3>
         <div className="grid grid-cols-2 gap-3">
           {CATEGORIES.map(cat => {
             const Icon = cat.icon;
@@ -262,7 +262,7 @@ export default function ComplaintSubmission() {
                   <Icon className="w-5 h-5" />
                 </div>
                 <span className={`font-bold ${isSelected ? 'text-blue-700 dark:text-blue-400' : 'text-[var(--text-primary)]'}`}>
-                  {cat.label}
+                  {t[(cat as any).labelKey] || cat.id}
                 </span>
               </button>
             )
@@ -282,10 +282,10 @@ export default function ComplaintSubmission() {
             </div>
             <div>
               <h3 className={`font-extrabold text-lg ${isAnonymous ? 'text-indigo-900 dark:text-indigo-300' : 'text-[var(--text-primary)]'}`}>
-                {isAnonymous ? 'Identity Hidden' : 'Identity Visible'}
+                {isAnonymous ? t.submit_anon : 'Identity Visible'}
               </h3>
               <p className={`text-sm font-medium ${isAnonymous ? 'text-indigo-700/80 dark:text-indigo-400/80' : 'text-[var(--text-muted)]'}`}>
-                {isAnonymous ? 'Authorities will not see your name' : 'Your name will be sent to authorities'}
+                {isAnonymous ? t.submit_anon_desc : 'Your name will be sent to authorities'}
               </p>
             </div>
           </div>
@@ -302,7 +302,7 @@ export default function ComplaintSubmission() {
         disabled={isSubmitting || !text.trim() || !category}
         className="w-full py-5 rounded-full bg-blue-600 text-white font-extrabold text-xl shadow-xl shadow-blue-500/30 active:scale-[0.98] transition-transform disabled:opacity-50 disabled:shadow-none mt-8 flex items-center justify-center gap-2"
       >
-        {isSubmitting ? 'Submitting securely...' : 'Submit Report'}
+        {isSubmitting ? '...' : t.submit_complaint}
       </button>
 
     </div>

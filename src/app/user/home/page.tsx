@@ -2,7 +2,7 @@
 
 import { useUiStore, dict } from '@/store/uiStore';
 import { useAuthStore } from '@/store/authStore';
-import { Mic, Keyboard, MapPin, ShieldAlert, AlertTriangle } from 'lucide-react';
+import { Mic, Keyboard, MapPin, ShieldAlert, AlertTriangle, HelpCircle } from 'lucide-react';
 import Link from 'next/link';
 
 export default function UserHome() {
@@ -13,18 +13,23 @@ export default function UserHome() {
   const isGuest = user?.name === 'Guest Citizen';
 
   return (
-    <div className="px-4 py-8 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-24">
+    <div className="px-4 py-8 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-24 max-w-md mx-auto">
       
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-extrabold text-[var(--text-primary)]">
-            Hello, {isGuest ? 'Friend' : user?.name?.split(' ')[0]} 👋
+            {t.hello}, {isGuest ? t.friend : user?.name?.split(' ')[0]} 👋
           </h1>
-          <p className="text-[var(--text-muted)] font-medium mt-1">What would you like to do today?</p>
+          <p className="text-[var(--text-muted)] font-medium mt-1">{t.what_to_do}</p>
         </div>
-        <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-emerald-500 flex items-center justify-center shadow-lg">
-          <ShieldAlert className="w-6 h-6 text-white" />
+        <div className="flex items-center gap-3">
+          <Link href="/user/help" className="w-12 h-12 rounded-full bg-[var(--surface)] border border-[var(--border)] flex items-center justify-center shadow-sm text-[var(--text-primary)] hover:bg-[var(--surface-dim)] transition active:scale-95">
+            <HelpCircle className="w-6 h-6" />
+          </Link>
+          <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-emerald-500 flex items-center justify-center shadow-lg">
+            <ShieldAlert className="w-6 h-6 text-white" />
+          </div>
         </div>
       </div>
 
@@ -37,8 +42,8 @@ export default function UserHome() {
               <Mic className="w-10 h-10" />
             </div>
             <div>
-              <h2 className="text-2xl font-extrabold mb-1">Speak Complaint</h2>
-              <p className="text-blue-100 font-medium">Record your voice easily</p>
+              <h2 className="text-2xl font-extrabold mb-1">{t.speak_complaint}</h2>
+              <p className="text-blue-100 font-medium">{t.record_voice_desc}</p>
             </div>
           </div>
         </Link>
@@ -50,8 +55,8 @@ export default function UserHome() {
               <Keyboard className="w-10 h-10" />
             </div>
             <div>
-              <h2 className="text-2xl font-extrabold mb-1">Type Complaint</h2>
-              <p className="text-emerald-100 font-medium">Write down your issue</p>
+              <h2 className="text-2xl font-extrabold mb-1">{t.type_complaint}</h2>
+              <p className="text-emerald-100 font-medium">{t.write_issue_desc}</p>
             </div>
           </div>
         </Link>
@@ -62,8 +67,8 @@ export default function UserHome() {
               <MapPin className="w-10 h-10 text-slate-600 dark:text-slate-400" />
             </div>
             <div>
-              <h2 className="text-2xl font-extrabold mb-1">Track Complaint</h2>
-              <p className="text-[var(--text-muted)] font-medium">Check the status</p>
+              <h2 className="text-2xl font-extrabold mb-1">{t.track_my_complaint}</h2>
+              <p className="text-[var(--text-muted)] font-medium">{t.check_status_desc}</p>
             </div>
           </div>
         </Link>
@@ -75,8 +80,8 @@ export default function UserHome() {
           <AlertTriangle className="w-6 h-6" />
         </div>
         <div>
-          <h3 className="text-lg font-bold text-orange-800 dark:text-orange-300">Safe & Anonymous</h3>
-          <p className="text-orange-700/80 dark:text-orange-400/80 font-medium mt-1">Your identity is hidden from officials unless you choose to share it.</p>
+          <h3 className="text-lg font-bold text-orange-800 dark:text-orange-300">{t.safe_anonymous}</h3>
+          <p className="text-orange-700/80 dark:text-orange-400/80 font-medium mt-1">{t.identity_hidden}</p>
         </div>
       </div>
 

@@ -18,11 +18,43 @@ async function reverseGeocode(lat: number, lng: number): Promise<string> {
       `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&zoom=14&addressdetails=1`,
       { headers: { 'Accept-Language': 'en' } }
     );
+    if (!res.ok) throw new Error('Geocoding failed');
     const data = await res.json();
-    const a = data.address || {};
-    const parts = [a.neighbourhood || a.suburb || a.village || '', a.city || a.town || a.county || '', a.state || ''].filter(Boolean);
-    return parts.join(', ') || data.display_name?.split(',').slice(0, 3).join(',') || 'Unknown area';
-  } catch { return 'Location detected (name unavailable)'; }
+
+    if (data.address) {
+      const a = data.address;
+      // Build a meaningful area name using the most specific available fields
+      const area =
+        a.suburb ||
+        a.neighbourhood ||
+        a.village ||
+        a.town ||
+        a.city_district ||
+        a.district ||
+        a.county ||
+        '';
+      const city =
+        a.city ||
+        a.town ||
+        a.state_district ||
+        a.state ||
+        '';
+      const parts = [area, city].filter(Boolean);
+      if (parts.length > 0) return parts.join(', ');
+    }
+
+    if (data.display_name) {
+      const parts = data.display_name.split(', ');
+      // Skip pure numbers (house numbers) and take meaningful parts
+      const meaningful = parts.filter((p: string) => isNaN(Number(p)));
+      return meaningful.slice(0, 3).join(', ');
+    }
+
+    return 'Unknown area';
+  } catch (err) {
+    console.error('Reverse geocoding error:', err);
+    return 'Location detected (name unavailable)';
+  }
 }
 
 function getAccuracy(meters: number): Accuracy {
@@ -36,15 +68,6 @@ const ACCURACY_UI = {
   medium: { label: '🟡 Medium Accuracy', cls: 'text-yellow-600 bg-yellow-50 dark:bg-yellow-900/20 dark:text-yellow-400' },
   low: { label: '🔴 Low Accuracy', cls: 'text-red-600 bg-red-50 dark:bg-red-900/20 dark:text-red-400' },
 };
-
-const PRESETS = [
-  { areaName: 'Whitefield, Bangalore', lat: 12.9698, lng: 77.75 },
-  { areaName: 'Koramangala, Bangalore', lat: 12.9352, lng: 77.6245 },
-  { areaName: 'Indiranagar, Bangalore', lat: 12.9784, lng: 77.6408 },
-  { areaName: 'MG Road, Bangalore', lat: 12.9756, lng: 77.6065 },
-  { areaName: 'Jayanagar, Bangalore', lat: 12.9308, lng: 77.5838 },
-  { areaName: 'Electronic City, Bangalore', lat: 12.8456, lng: 77.6603 },
-];
 
 export default function LocationPicker({ location, onLocationChange }: Props) {
   const [step, setStep] = useState<Step>(location ? 'done' : 'idle');
@@ -60,14 +83,27 @@ export default function LocationPicker({ location, onLocationChange }: Props) {
     setDetecting(true);
     setError('');
 
+    try {
+      // Watch position briefly for a more accurate fix
       const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition(resolve, reject, {
-          enableHighAccuracy: true, timeout: 20000, maximumAge: 0, // force fresh location
-        });
+        const watcher = navigator.geolocation.watchPosition(
+          (p) => {
+            // Accept first result immediately, then try to get a better one within 5s
+            clearTimeout(timer);
+            navigator.geolocation.clearWatch(watcher);
+            resolve(p);
+          },
+          reject,
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+        );
+        // Fallback timeout to avoid hanging forever
+        const timer = setTimeout(() => {
+          navigator.geolocation.clearWatch(watcher);
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: false, timeout: 10000, maximumAge: 30000,
+          });
+        }, 8000);
       });
-
-      // Small delay for better GPS fix
-      await new Promise(r => setTimeout(r, 1500));
 
       const { latitude, longitude, accuracy: acc } = pos.coords;
       const areaName = await reverseGeocode(latitude, longitude);
@@ -75,12 +111,13 @@ export default function LocationPicker({ location, onLocationChange }: Props) {
 
       setPendingLoc({ areaName, lat: latitude, lng: longitude, accuracy });
       setStep('confirm');
-    } catch (err: any) {
+    } catch (err: unknown) {
       setDetecting(false);
-      if (err.code === 1) setError('Location permission denied. Please allow in browser settings.');
-      else if (err.code === 2) setError('Unable to detect exact location. Please select manually or try again.');
-      else if (err.code === 3) setError('Location request timed out. Please select manually or try again.');
-      else setError('Unable to detect exact location. Please select manually or try again.');
+      const e = err as GeolocationPositionError;
+      if (e.code === 1) setError('Location permission denied. Please allow in browser settings.');
+      else if (e.code === 2) setError('Unable to detect location. Please enter manually.');
+      else if (e.code === 3) setError('Location request timed out. Please enter manually.');
+      else setError('Unable to detect location. Please enter manually.');
       setStep('idle');
     } finally {
       setDetecting(false);
@@ -211,42 +248,16 @@ export default function LocationPicker({ location, onLocationChange }: Props) {
     return (
       <div className="card p-4 space-y-3">
         <div className="flex items-center justify-between">
-          <h4 className="text-sm font-bold" style={{color:'var(--text-primary)'}}>✏️ Enter Area Name</h4>
+          <h4 className="text-sm font-bold" style={{color:'var(--text-primary)'}}>✏️ Enter Your Area Name</h4>
           <button onClick={() => setStep('idle')} className="p-1"><X className="w-4 h-4" style={{color:'var(--text-muted)'}} /></button>
         </div>
         <input type="text" value={manualText} onChange={e => setManualText(e.target.value)}
-          placeholder="e.g. Whitefield, Bangalore" autoFocus
+          placeholder="e.g. Koramangala, Bangalore" autoFocus
           className="w-full px-4 py-3 rounded-xl text-sm border" style={{background:'var(--surface-dim)',borderColor:'var(--border)',color:'var(--text-primary)'}} />
+        <p className="text-[10px]" style={{color:'var(--text-muted)'}}>Type your locality, area, or neighbourhood name</p>
         <button onClick={submitManual} disabled={!manualText.trim()}
           className="w-full py-3 rounded-2xl bg-blue-600 text-white font-bold text-sm disabled:opacity-40 active:scale-[0.98] transition">
           Confirm Area
-        </button>
-        <button onClick={() => setStep('presets')} className="w-full py-2 text-xs font-semibold text-center" style={{color:'var(--text-muted)'}}>
-          Or select from common areas →
-        </button>
-      </div>
-    );
-  }
-
-  // ─── PRESETS: Select from list ───
-  if (step === 'presets') {
-    return (
-      <div className="card p-4 space-y-3">
-        <div className="flex items-center justify-between">
-          <h4 className="text-sm font-bold" style={{color:'var(--text-primary)'}}>🗺️ Select Area</h4>
-          <button onClick={() => setStep('idle')} className="p-1"><X className="w-4 h-4" style={{color:'var(--text-muted)'}} /></button>
-        </div>
-        <div className="space-y-1.5 max-h-48 overflow-y-auto hide-scrollbar">
-          {PRESETS.map((p, i) => (
-            <button key={i} onClick={() => selectPreset(p)}
-              className="w-full flex items-center gap-2.5 p-2.5 rounded-xl transition active:scale-[0.98] text-left" style={{background:'var(--surface-dim)'}}>
-              <MapPin className="w-4 h-4 text-red-400 shrink-0" />
-              <span className="text-sm" style={{color:'var(--text-primary)'}}>{p.areaName}</span>
-            </button>
-          ))}
-        </div>
-        <button onClick={() => setStep('manual')} className="w-full py-2 text-xs font-semibold" style={{color:'var(--text-muted)'}}>
-          ✏️ Type area name instead
         </button>
       </div>
     );
@@ -272,11 +283,11 @@ export default function LocationPicker({ location, onLocationChange }: Props) {
             <p className="text-[10px]" style={{color:'var(--text-muted)'}}>Automatic & verified</p>
           </div>
         </button>
-        <button onClick={() => setStep('presets')} className="w-full flex items-center gap-3 p-3 rounded-xl transition active:scale-[0.98]" style={{background:'var(--surface-dim)'}}>
+        <button onClick={() => setStep('manual')} className="w-full flex items-center gap-3 p-3 rounded-xl transition active:scale-[0.98]" style={{background:'var(--surface-dim)'}}>
           <MapPin className="w-5 h-5 text-red-400 shrink-0" />
           <div className="text-left flex-1">
-            <p className="text-sm font-semibold" style={{color:'var(--text-primary)'}}>🗺️ Select on Map</p>
-            <p className="text-[10px]" style={{color:'var(--text-muted)'}}>Choose area manually</p>
+            <p className="text-sm font-semibold" style={{color:'var(--text-primary)'}}>✏️ Enter Area Name</p>
+            <p className="text-[10px]" style={{color:'var(--text-muted)'}}>Type your locality name</p>
           </div>
         </button>
         <button onClick={() => setStep('manual')} className="w-full flex items-center gap-3 p-3 rounded-xl transition active:scale-[0.98]" style={{background:'var(--surface-dim)'}}>

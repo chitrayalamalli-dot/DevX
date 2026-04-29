@@ -121,7 +121,7 @@ export default function AdminComplaintDetail() {
                 </div>
                 <div>
                   <p className="text-xs text-[var(--text-muted)]">Reporter</p>
-                  <p className="text-sm font-bold text-[var(--text-primary)]">{complaint.anonymous ? 'Anonymous Citizen' : 'Registered User'}</p>
+                  <p className="text-sm font-bold text-[var(--text-primary)]">{complaint.is_anonymous ? 'Anonymous Citizen' : 'Registered User'}</p>
                 </div>
               </div>
               {complaint.location && (
@@ -151,28 +151,7 @@ export default function AdminComplaintDetail() {
             </p>
           </div>
 
-          {/* Media / Proof */}
-          {complaint.media && complaint.media.length > 0 && (
-            <div className="bg-[var(--surface)]/80 backdrop-blur-xl border border-[var(--border)] rounded-3xl p-6 shadow-sm">
-              <h3 className="font-bold text-[var(--text-primary)] mb-4 flex items-center gap-2">
-                <ImageIcon className="w-5 h-5 text-[var(--text-muted)]" /> Attached Media
-              </h3>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                {complaint.media.map((url, i) => (
-                  <div key={i} className="aspect-square bg-[var(--surface-dim)] rounded-xl border border-[var(--border)] overflow-hidden">
-                    {url.includes('video') ? (
-                      <div className="w-full h-full flex flex-col items-center justify-center text-[var(--text-muted)] p-2 text-center bg-slate-100 dark:bg-slate-800">
-                        <FileText className="w-6 h-6 mb-1" />
-                        <span className="text-xs">Video file</span>
-                      </div>
-                    ) : (
-                      <img src={url} alt="Proof" className="w-full h-full object-cover" />
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+
         </div>
 
         {/* RIGHT COLUMN: Actions & Timeline */}
@@ -285,12 +264,12 @@ export default function AdminComplaintDetail() {
                 [...complaint.updates].reverse().map((update, i) => (
                   <div key={i} className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
                     <div className="flex items-center justify-center w-10 h-10 rounded-full border-4 border-[var(--surface)] bg-blue-100 text-blue-600 dark:bg-blue-900/50 dark:text-blue-400 shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 shadow-sm relative z-10">
-                      {update.status === 'resolved' ? <CheckCircle2 className="w-4 h-4" /> : update.status === 'in_progress' ? <Activity className="w-4 h-4" /> : <MessageSquare className="w-4 h-4" />}
+                      <MessageSquare className="w-4 h-4" />
                     </div>
                     <div className="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] bg-[var(--surface-dim)] p-4 rounded-xl border border-[var(--border)] shadow-sm">
                       <div className="flex items-center justify-between mb-1">
-                        <span className="font-bold text-xs text-[var(--text-primary)] capitalize">{update.status.replace('_', ' ')}</span>
-                        <span className="text-[10px] text-[var(--text-muted)] font-mono">{new Date(update.timestamp).toLocaleDateString()}</span>
+                        <span className="font-bold text-xs text-[var(--text-primary)] capitalize">System Update</span>
+                        <span className="text-[10px] text-[var(--text-muted)] font-mono">{new Date(update.created_at).toLocaleDateString()}</span>
                       </div>
                       <p className="text-sm text-[var(--text-secondary)]">{update.message}</p>
                       {update.proof_url && (

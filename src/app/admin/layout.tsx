@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { useAuthStore } from '@/store/authStore';
 
 import AdminSidebar from '@/components/admin/AdminSidebar';
@@ -10,21 +10,30 @@ import AdminNavbar from '@/components/admin/AdminNavbar';
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { user, isAuthenticated } = useAuthStore();
   const router = useRouter();
+  const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  // /admin/login bypasses auth check — it IS the auth page
+  const isLoginPage = pathname === '/admin/login';
+
   useEffect(() => {
-    if (mounted) {
+    if (mounted && !isLoginPage) {
       if (!isAuthenticated) {
-        router.replace('/login');
+        router.replace('/admin/login');
       } else if (user?.role === 'user') {
         router.replace('/user/home');
       }
     }
-  }, [mounted, isAuthenticated, user, router]);
+  }, [mounted, isAuthenticated, user, router, isLoginPage]);
+
+  // Render login page without the admin shell
+  if (isLoginPage) {
+    return <>{children}</>;
+  }
 
   if (!mounted || !isAuthenticated || user?.role === 'user') {
     return (
@@ -38,8 +47,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     <div className="min-h-screen bg-[var(--background)] relative flex">
       {/* Background image & overlay */}
       <div className="fixed inset-0 z-0">
-        <div 
-          className="absolute inset-0 bg-cover bg-center" 
+        <div
+          className="absolute inset-0 bg-cover bg-center"
           style={{ backgroundImage: "url('https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?q=80&w=2070&auto=format&fit=crop')" }}
         />
         <div className="absolute inset-0 bg-[var(--background)] opacity-80 backdrop-blur-md" />
